@@ -29,5 +29,6 @@ export const ENDPOINTS = {
     adtalentMyApplications: '/api/v1/platform/adtalent/my-applications',
     adleaksFeed: '/api/v1/platform/adleaks/feed',
     adleaksCreatePost: '/api/v1/platform/adleaks/posts',
+    uploads: '/api/v1/platform/uploads',
   },
 } as const;

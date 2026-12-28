@@ -31,6 +31,7 @@ import { AppTheme } from '@/theme/colors';
 import { useAppTheme, useThemedStyles } from '@/theme/useAppTheme';
 import { CoinCostPill } from '@/features/adtalent/CoinCostPill';
 import { createAdLeaksPost } from '@/services/api/adleaks.service';
+import { uploadFileToS3 } from '@/services/api/uploads.service';
 import { ADLEAKS_PALETTE, AdLeaksArticle, AdLeaksCategoryChip } from './adLeaksData';
 import { AdLeaksHeader } from './AdLeaksHeader';
 import { SwitzerFonts } from '@/constants/typography';
@@ -144,6 +145,16 @@ export const AdLeaksSubmitView: React.FC<AdLeaksSubmitViewProps> = ({
     setSubmitting(true);
     try {
       const cleanBody = body.trim();
+      let uploadedImageUrl: string | undefined;
+      if (coverUri) {
+        const uploaded = await uploadFileToS3({
+          uri: coverUri,
+          folder: 'adleaks',
+          contentType: 'image/jpeg',
+        });
+        uploadedImageUrl = uploaded.url;
+      }
+
       const createdRemote = await createAdLeaksPost({
         title: title.trim(),
         body: cleanBody,
@@ -152,6 +163,7 @@ export const AdLeaksSubmitView: React.FC<AdLeaksSubmitViewProps> = ({
         facebook: facebook.trim() || undefined,
         linkedin: linkedin.trim() || undefined,
         twitter: twitter.trim() || undefined,
+        image: uploadedImageUrl,
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -167,7 +179,11 @@ export const AdLeaksSubmitView: React.FC<AdLeaksSubmitViewProps> = ({
         tagBg: createdRemote.tagBg,
         timeAgo: createdRemote.timeAgo,
         author: createdRemote.author,
-        image: coverUri ? { uri: coverUri } : require('@/assets/images/leaks/top-story-cover.png'),
+        image: createdRemote.imageUrl
+          ? { uri: createdRemote.imageUrl }
+          : coverUri
+            ? { uri: coverUri }
+            : require('@/assets/images/leaks/top-story-cover.png'),
         socialLinks: createdRemote.socialLinks,
       };
 
