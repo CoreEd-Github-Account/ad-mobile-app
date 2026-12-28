@@ -16,6 +16,7 @@ import { FLOATING_BAR_CLEARANCE } from '@/components/navigation/FloatingTabBarOv
 import { HapticPressable } from '@/components/ui/HapticPressable';
 import { iosShadow, BrandColors, Radii, Shadows } from '@/constants/theme';
 import { appToast } from '@/lib/toast';
+import { uploadFileToS3 } from '@/services/api/uploads.service';
 import { AppTheme } from '@/theme/colors';
 import { useAppTheme, useThemedStyles } from '@/theme/useAppTheme';
 import {
@@ -86,12 +87,28 @@ export const AddCompanyView: React.FC<AddCompanyViewProps> = ({
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!companyTitle.trim() || !fullName.trim() || !email.trim() || !address.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       appToast.warning('Missing details', 'Please fill Company Title, Full Name, Email, and Address.');
       return;
     }
+
+    let uploadedPhotoUri = photoUri;
+    if (photoUri && !photoUri.startsWith('http') && !photoUri.startsWith('/api/')) {
+      try {
+        const uploaded = await uploadFileToS3({
+          uri: photoUri,
+          folder: 'adbooks',
+          contentType: 'image/jpeg',
+        });
+        uploadedPhotoUri = uploaded.url;
+      } catch {
+        appToast.error('Upload failed', 'Could not upload company logo to S3 storage.');
+        return;
+      }
+    }
+
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     const created = addCompanyListing({
       title: companyTitle,
@@ -99,7 +116,7 @@ export const AddCompanyView: React.FC<AddCompanyViewProps> = ({
       phone: `${dialCode} ${phone.trim() || '334-524789'}`,
       email,
       address,
-      customPhotoUri: photoUri,
+      customPhotoUri: uploadedPhotoUri,
     });
     appToast.success('Company added', `${created.name} is now listed in AdBooks.`);
     onCreated(created);

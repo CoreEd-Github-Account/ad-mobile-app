@@ -38,6 +38,7 @@ import { AppTheme } from '@/theme/colors';
 import { useAppTheme, useThemedStyles } from '@/theme/useAppTheme';
 import { StickyTopBar, useStickyBar } from '@/components/navigation/StickyTopBar';
 import { appToast } from '@/lib/toast';
+import { deleteFileFromS3, uploadFileToS3 } from '@/services/api/uploads.service';
 import { SuisseFonts, SwitzerFonts } from '@/constants/typography';
 
 const BIO_MAX = 280;
@@ -255,7 +256,7 @@ export const EditProfileView: React.FC<EditProfileViewProps> = ({
     setServices((prev) => prev.filter((x) => x.id !== id));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const cleanName = name.trim();
     if (!cleanName) {
       setNameError('Please enter your display name.');
@@ -263,8 +264,32 @@ export const EditProfileView: React.FC<EditProfileViewProps> = ({
       return;
     }
     setNameError(null);
+
+    let finalAvatarUri = avatarUri;
+    const prevAvatarUri = account.avatarUri;
+    try {
+      if (avatarUri && !avatarUri.startsWith('http') && !avatarUri.startsWith('/api/')) {
+        const uploaded = await uploadFileToS3({
+          uri: avatarUri,
+          folder: 'avatars',
+          contentType: 'image/jpeg',
+        });
+        finalAvatarUri = uploaded.url;
+      }
+      if (
+        prevAvatarUri &&
+        prevAvatarUri !== finalAvatarUri &&
+        prevAvatarUri.includes('/api/v1/platform/uploads/file')
+      ) {
+        await deleteFileFromS3(prevAvatarUri).catch(() => {});
+      }
+    } catch {
+      appToast.error('Upload failed', 'Could not upload avatar to S3 storage.');
+      return;
+    }
+
     updateAccountProfile({
-      avatarUri,
+      avatarUri: finalAvatarUri,
       name: cleanName,
       bio: bio.trim() || account.bio,
       country,

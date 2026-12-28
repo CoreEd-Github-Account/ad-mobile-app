@@ -19,6 +19,8 @@ import { AdTalentJob } from './adTalentData';
 import { CoinCostPill } from './CoinCostPill';
 import { appToast } from '@/lib/toast';
 import { submitAdTalentApplication } from '@/services/api/adtalent.service';
+import { deleteFileFromS3, uploadFileToS3 } from '@/services/api/uploads.service';
+import * as DocumentPicker from 'expo-document-picker';
 // TODO: Re-enable AdCoin deduction once coin system is connected after development.
 // import { getAdCoinBalance, spendAdCoins } from '@/features/wallet/walletData';
 
@@ -75,9 +77,39 @@ export const AdTalentApplyView: React.FC<Props> = ({ job, onBack, onDone, onSubm
   const [email, setEmail] = useState('');
   const [note, setNote] = useState('');
   const [resume, setResume] = useState(false);
+  const [resumeUri, setResumeUri] = useState<string | null>(null);
+  const [resumeFileName, setResumeFileName] = useState<string>('Resume.pdf');
+  const [resumeS3Url, setResumeS3Url] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const pickOrRemoveResume = async () => {
+    if (resume) {
+      if (resumeS3Url) {
+        await deleteFileFromS3(resumeS3Url).catch(() => {});
+      }
+      setResume(false);
+      setResumeUri(null);
+      setResumeS3Url(null);
+      setResumeFileName('Resume.pdf');
+      return;
+    }
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf'],
+        copyToCacheDirectory: true,
+      });
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        setResumeUri(asset.uri);
+        setResumeFileName(asset.name || 'Resume.pdf');
+        setResume(true);
+      }
+    } catch {
+      appToast.error('Picker error', 'Could not open document picker.');
+    }
+  };
 
   const errors = {
     name: name.trim() ? '' : 'Enter your full name',
@@ -94,12 +126,23 @@ export const AdTalentApplyView: React.FC<Props> = ({ job, onBack, onDone, onSubm
     // if (!spendAdCoins(job.coinCost, `Applied to ${job.title}`)) { ... }
     setSubmitting(true);
     try {
+      let uploadedResumeUrl = resumeS3Url;
+      if (resumeUri && !uploadedResumeUrl) {
+        const uploaded = await uploadFileToS3({
+          uri: resumeUri,
+          folder: 'adtalent',
+          fileName: resumeFileName,
+          contentType: 'application/pdf',
+        });
+        uploadedResumeUrl = uploaded.url;
+        setResumeS3Url(uploaded.url);
+      }
       await submitAdTalentApplication(job.id, {
         fullName: name.trim(),
         phone: phone.trim(),
         email: email.trim(),
         coverNote: note.trim(),
-        resumeName: 'Resume.pdf',
+        resumeName: uploadedResumeUrl || resumeFileName,
       });
       setSent(true);
       onSubmitted();
@@ -218,7 +261,7 @@ export const AdTalentApplyView: React.FC<Props> = ({ job, onBack, onDone, onSubm
                     haptic="selection"
                     scaleTo={0.98}
                     borderRadius={14}
-                    onPress={() => setResume((v) => !v)}
+                    onPress={pickOrRemoveResume}
                     accessibilityRole="button"
                     accessibilityLabel={resume ? 'Remove resume' : 'Attach resume'}
                     style={[styles.upload, tried && !!errors.resume && styles.inputError]}>
@@ -228,7 +271,7 @@ export const AdTalentApplyView: React.FC<Props> = ({ job, onBack, onDone, onSubm
                       color={BrandColors.primary}
                     />
                     <Text style={styles.uploadText} numberOfLines={1}>
-                      {resume ? 'Resume.pdf attached' : 'Upload your resume (PDF)'}
+                      {resume ? `${resumeFileName} attached` : 'Upload your resume (PDF)'}
                     </Text>
                     {resume ? <Ionicons name="close-circle" size={18} color={theme.textMuted} /> : null}
                   </HapticPressable>
