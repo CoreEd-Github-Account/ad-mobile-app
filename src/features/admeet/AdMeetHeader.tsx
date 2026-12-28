@@ -1,0 +1,268 @@
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/AppText';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HapticPressable } from '@/components/ui/HapticPressable';
+import { iosShadow, BrandColors, Radii, Shadows } from '@/constants/theme';
+import { AppTheme } from '@/theme/colors';
+import { useAppTheme, useThemedStyles } from '@/theme/useAppTheme';
+import { ADMEET_PALETTE } from './adMeetData';
+import { SuisseFonts, SwitzerFonts } from '@/constants/typography';
+
+const ADMEET_BADGE = require('@/assets/images/admeet/admeet-badge.png');
+const BRAND_EMBLEM = require('@/assets/images/splash-logo-clean.png');
+
+interface AdMeetHeaderProps {
+  onOpenMenu?: () => void;
+  onPressBrand?: () => void;
+  onOpenSearch?: () => void;
+  onOpenNotifications?: () => void;
+  onPressRightPill?: () => void;
+  rightPillLabel?: string;
+  showBackChevron?: boolean;
+  onBack?: () => void;
+  title?: string;
+  titleRight?: React.ReactNode;
+  children?: React.ReactNode;
+}
+
+/** Shared sky-blue ambient header across all AdMeet screens (231:2975 .. 332:2550). */
+export const AdMeetHeader: React.FC<AdMeetHeaderProps> = ({
+  onOpenMenu,
+  onPressBrand,
+  onOpenSearch,
+  onOpenNotifications,
+  onPressRightPill,
+  rightPillLabel = 'My Tickets',
+  showBackChevron = false,
+  onBack,
+  title,
+  titleRight,
+  children,
+}) => {
+  const styles = useThemedStyles(createStyles);
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const isDark = theme.scheme === 'dark';
+
+  const washColors: readonly [string, string] = isDark
+    ? [ADMEET_PALETTE.darkTopWash, theme.canvas]
+    : [ADMEET_PALETTE.lightTopWash, ADMEET_PALETTE.lightCanvas];
+
+  return (
+    <LinearGradient
+      colors={washColors}
+      locations={[0, 1]}
+      start={{ x: 0.5, y: 0 }}
+      end={{ x: 0.5, y: 1 }}
+      style={[
+        styles.headerContainer,
+        { paddingTop: Math.max(insets.top, 12) + 4 },
+      ]}>
+      {/* TopNav */}
+      <View style={styles.topBar}>
+        <View style={styles.topLeftGroup}>
+          {onBack ? (
+            <HapticPressable
+              haptic="light"
+              scaleTo={0.93}
+              borderRadius={18}
+              onPress={onBack}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              style={styles.topCircleBtn}>
+              <Ionicons name="chevron-back" size={20} color={theme.text} />
+            </HapticPressable>
+          ) : null}
+          <Image
+            source={ADMEET_BADGE}
+            style={styles.moduleBadge}
+            contentFit="contain"
+            accessibilityLabel="ADMEET"
+          />
+        </View>
+
+        <View style={styles.topRightGroup}>
+          <HapticPressable
+            haptic="light"
+            scaleTo={0.93}
+            borderRadius={18}
+            onPress={onOpenNotifications}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+            style={styles.topCircleBtn}>
+            <Ionicons name="notifications-outline" size={18} color={theme.text} />
+          </HapticPressable>
+
+          {onPressRightPill && (
+            <HapticPressable
+              haptic="light"
+              scaleTo={0.96}
+              borderRadius={14}
+              onPress={onPressRightPill}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={rightPillLabel}
+              style={styles.rightPillBtn}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.rightPillText}>
+                {rightPillLabel}
+              </Text>
+            </HapticPressable>
+          )}
+        </View>
+      </View>
+
+      {title && (
+        <View style={styles.titleRow}>
+          <Text maxFontSizeMultiplier={1.2} style={styles.pageTitle}>
+            {title}
+          </Text>
+          {titleRight}
+        </View>
+      )}
+
+      {children}
+    </LinearGradient>
+  );
+};
+
+const createStyles = (t: AppTheme) =>
+  StyleSheet.create({
+    headerContainer: {
+      paddingHorizontal: 16,
+      paddingBottom: 14,
+      borderBottomLeftRadius: 20,
+      borderBottomRightRadius: 20,
+    },
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 14,
+    },
+    topLeftGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    topRightGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    topCircleBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: t.scheme === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.65)',
+      borderWidth: 1,
+      borderColor: t.scheme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.9)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...iosShadow(Shadows.card),
+    },
+    hamburgerIcon: {
+      width: 14,
+      height: 11,
+      justifyContent: 'space-between',
+    },
+    hamburgerBar: {
+      height: 1.8,
+      borderRadius: 1,
+      backgroundColor: t.text,
+    },
+    brandBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 28,
+      paddingStart: 20,
+    },
+    brandEmblem: {
+      position: 'absolute',
+      start: 0,
+      width: 24,
+      height: 24,
+      zIndex: 2,
+    },
+    brandPill: {
+      backgroundColor: t.surface,
+      borderRadius: 4,
+      paddingStart: 10,
+      paddingEnd: 8,
+      minHeight: 22,
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: 'rgba(227, 30, 36, 0.25)',
+    },
+    brandText: {
+      fontSize: 12,
+      fontFamily: SwitzerFonts.black,
+      letterSpacing: 1.4,
+    },
+    brandTextAd: {
+      color: t.text,
+    },
+    brandTextStreet: {
+      color: BrandColors.primary,
+    },
+    rightPillBtn: {
+      minHeight: 34,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      backgroundColor: ADMEET_PALETTE.accentRed,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: ADMEET_PALETTE.accentRed,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.35,
+      shadowRadius: 6,
+      elevation: 4,
+    },
+    rightPillText: {
+      fontSize: 13,
+      fontFamily: SwitzerFonts.bold,
+      color: '#FFFFFF',
+      letterSpacing: -0.2,
+    },
+    moduleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    backChevronBtn: {
+      width: 30,
+      height: 30,
+      borderRadius: Radii.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.scheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.65)',
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    moduleBadge: {
+      width: 101,
+      height: 24,
+      borderRadius: 5,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 12,
+      gap: 10,
+    },
+    pageTitle: {
+      fontFamily: SuisseFonts.worksMedium,
+      fontSize: 24,
+      lineHeight: 30,
+      letterSpacing: -0.6,
+      color: t.text,
+      flexShrink: 1,
+    },
+  });
